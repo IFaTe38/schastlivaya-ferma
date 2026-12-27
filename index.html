@@ -7,7 +7,7 @@
 <main><canvas id="farm" width="1000" height="700"></canvas><div id="weather">☀️ День · Ясно</div><div id="toast"></div>
 <div class="modalback" id="modalback"><div class="modal"><button class="close" id="close">✕</button><div id="modalbody"></div></div></div></main>
 <footer id="tools">
-<button data-tool="move" class="active">↖ Перемещение</button><button data-tool="plant">🌱 Посадка</button><button data-tool="water">💧 Полив</button><button data-tool="harvest">🧺 Сбор</button><button data-tool="shovel">⛏ Лопата</button><button data-tool="rake">🪴 Грабли</button><button data-tool="spray">🧴 Спрей</button><button data-tool="store">🏠 Склад</button><button data-tool="shop">🛒 Магазин</button><button id="friendsBtn">👥 Друзья</button><button id="friendsBtn">👥 Друзья</button><button data-tool="steal">🖐 Кража</button>
+<button data-tool="move" class="active">↖ Перемещение</button><button data-tool="plant">🌱 Посадка</button><button data-tool="water">💧 Полив</button><button data-tool="harvest">🧺 Сбор</button><button data-tool="shovel">⛏ Лопата</button><button data-tool="rake">🪴 Грабли</button><button data-tool="spray">🧴 Спрей</button><button data-tool="store">🏠 Склад</button><button data-tool="shop">🛒 Магазин</button><button id="friendsBtn">👥 Друзья</button><button data-tool="steal">🖐 Кража</button>
 </footer><div class="hint" id="hint">Колёсико — приблизить/отдалить · перетаскивание — двигать камеру · выбери инструмент и нажми на грядку</div></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
@@ -98,7 +98,7 @@ document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{tool=b.datase
 function tick(){let t=now();if(t-weatherUntil>0){let opts=['Ясно','Облачно','Дождь','Гроза'];weather=opts[Math.floor(Math.random()*opts.length)];weatherUntil=t+(weather==='Ясно'?100000:weather==='Облачно'?70000:weather==='Дождь'?50000:35000);if(weather==='Дождь'||weather==='Гроза')beds.forEach(b=>{if(b.seed){b.lastWater=t;b.wateredByRain=true;b.plantedAt-=12000}})}
 animals.forEach(a=>{let s=species[a.type];if(!a.hungry&&t>=a.next){a.ready=!!s.product;a.next=t+s.cycle;if(s.product)inventory.animal[s.product]=(inventory.animal[s.product]||0)+1}if(t-a.fed>150000)a.hungry=true;if(a.hungry)a.ready=false});
 beds.forEach(b=>{if(b.seed&&Math.random()<.000015){if(Math.random()<.5)b.weed=true;else b.worm=true}});
-if(t-last>5000){save();last=t}ui();draw();requestAnimationFrame(tick)}
+if(t-last>5000){save();last=t}try{ui();draw()}catch(e){console.error('Farm render error:',e);const box=$('toast');box.textContent='Ошибка отрисовки: '+(e?.message||e);box.classList.add('show')}requestAnimationFrame(tick)}
 ui();tick();
 })();
 </script></body></html>

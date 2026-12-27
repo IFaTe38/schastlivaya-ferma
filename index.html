@@ -144,18 +144,23 @@ async function friendsPanel(){
 }
 async function visitFriend(userId,name){
  if(!sbSession)return toast('Сначала войди в аккаунт');
- openModal('<h2>🏡 Ферма игрока '+String(name).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))+'</h2><p class="muted">Загружаем настоящее сохранение игрока…</p>');
+ openModal('<h2>🏡 Ферма игрока '+String(name).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))+'</h2><p class="muted">Загружаем ферму…</p>');
  try{
   const {data,error}=await sb.from('farms').select('state,updated_at').eq('user_id',userId).maybeSingle();
   if(error)throw error;
-  if(!data||!data.state){$('modalbody').innerHTML='<h2>🏡 Ферма игрока '+name+'</h2><p class="muted">У этого игрока пока нет облачного сохранения фермы.</p><button id="backFriends">← К друзьям</button>';$('backFriends').onclick=friendsPanel;return}
-  const v=data.state,beds=Array.isArray(v.beds)?v.beds:[],animals=Array.isArray(v.animals)?v.animals:[];
-  const planted=beds.filter(b=>b.seed).length,ready=beds.filter(b=>b.seed&&b.stage>=3).length;
-  const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const bedRows=beds.filter(b=>b.seed||b.weed||b.worm).map(b=>'<div class="friend">🌱 Грядка '+(b.x+1)+','+(b.y+1)+' · '+esc(b.seed||'Без культуры')+(b.worm?' · 🐛 Черви':'')+(b.weed?' · 🌿 Сорняки':'')+'</div>').join('');
-  const animalRows=animals.map(a=>{const sp=species[a.type]||{};return '<div class="friend">'+(sp.emoji||'🐾')+' '+esc(a.name||sp.name||a.type)+' · '+(a.hungry?'Голодное':'Сытое')+(a.ready?' · 🧺 Продукт готов':'')+'</div>'}).join('');
-  $('modalbody').innerHTML='<h2>🏡 Ферма игрока '+esc(name)+'</h2><p class="muted">Настоящее облачное сохранение · обновлено '+new Date(data.updated_at).toLocaleString()+'</p><div class="item"><b>⭐ Уровень '+(v.level||1)+'</b><p>🌱 Засажено грядок: '+planted+'</p><p>🧺 Готовых грядок: '+ready+'</p><p>🐾 Животных: '+animals.length+'</p></div><h3>Грядки</h3>'+(bedRows||'<p class="muted">Нет активных посадок.</p>')+'<h3>Животные</h3>'+(animalRows||'<p class="muted">Животных пока нет.</p>')+'<button id="backFriends">← К друзьям</button>';
-  $('backFriends').onclick=friendsPanel;
+  if(!data||!data.state){$('modalbody').innerHTML='<h2>Ферма пока пуста</h2><p class="muted">У игрока ещё нет облачного сохранения.</p><button id="backFriends">← К друзьям</button>';$('backFriends').onclick=friendsPanel;return}
+  const v=data.state;
+  if(!Array.isArray(v.beds)||!Array.isArray(v.animals))throw new Error('Сохранение фермы имеет неподдерживаемый формат');
+  homeBeds=beds;homeAnimals=animals;visiting=true;friendActionUsed=false;
+  beds=v.beds;animals=v.animals;dayStart=v.dayStart||dayStart;
+  camera={x:0,y:0,zoom:.82};tool='move';
+  document.querySelectorAll('[data-tool]').forEach(x=>x.classList.toggle('active',x.dataset.tool==='move'));
+  closeModal();$('hint').textContent='Ты на ферме '+name+' · Просмотр чужой фермы';
+  let back=$('visitHomeBtn');
+  if(!back){back=document.createElement('button');back.id='visitHomeBtn';back.textContent='← На свою ферму';back.style.cssText='position:fixed;z-index:30;top:72px;left:12px;padding:10px 14px;border:2px solid #6c8b48;border-radius:12px;background:#fff4d6;color:#493b29;font-weight:700;box-shadow:0 3px 10px #0003';document.body.appendChild(back)}
+  back.style.display='block';back.onclick=returnHome;
+  $('weather').textContent='🏡 Ферма игрока '+name;
+  draw();toast('Открыта настоящая ферма игрока');
  }catch(e){console.error('Visit farm:',e);$('modalbody').innerHTML='<h2>Не удалось открыть ферму</h2><p class="muted">'+String(e.message||e)+'</p><button id="backFriends">← К друзьям</button>';$('backFriends').onclick=friendsPanel}
 }
 function visitAction(name,action){let key=new Date().toISOString().slice(0,10);if(social.daily[name]===key)return toast('Действие на сегодня уже использовано');social.daily[name]=key;saveSocial();if(action==='help'){xpGain(2);toast('Помощь оказана · +2 XP (демо)')}else{let dog=animals.find(a=>species[a.type]?.dogBreed&&!a.hungry),chance=dog?(species[dog.type].catchChance||0):0;if(Math.random()*100<chance){toast('Собака поймала вора! Ресурс потерян')}else{inventory.harvest.turnip=(inventory.harvest.turnip||0)+1;save();toast('Ресурс украден и отправлен на склад (демо)')}}visitFriend(name)}function friendChat(name){let arr=social.chats[name]||[];openModal('<h2>💬 Переписка с '+name+'</h2><div class="chatbox">'+(arr.map(m=>'<div class="chatline"><b>'+m.from+':</b> '+m.text+'</div>').join('')||'<span class="muted">Сообщений пока нет.</span>')+'</div><div class="chatform"><input id="chatInput" placeholder="Сообщение"><button id="chatSend">Отправить</button></div><button id="chatBack">← К друзьям</button>');$('chatSend').onclick=()=>{let t=$('chatInput').value.trim();if(!t)return;social.chats[name]=social.chats[name]||[];social.chats[name].push({from:'Вы',text:t,time:Date.now()});saveSocial();friendChat(name)};$('chatBack').onclick=friendsPanel}
@@ -166,7 +171,7 @@ canvas.addEventListener('pointermove',e=>{if(!dragging||pointer!==e.pointerId)re
 canvas.addEventListener('pointerup',e=>{if(pointer!==e.pointerId)return;dragging=false;canvas.classList.remove('drag');if(!moved){let r=canvas.getBoundingClientRect(),sx=(e.clientX-r.left)*W/r.width,sy=(e.clientY-r.top)*H/r.height,p=worldPoint(sx,sy),b=hitBed(p);if(b)actBed(b);else{let a=animals.find(a=>{let q=iso(a.x+.5,a.y+.5);return Math.abs(p.x-q.x)<34&&Math.abs(p.y-q.y)<35});if(a){if(visiting&&tool==='steal'){if(friendActionUsed)return toast('Сегодня ты уже помогал или воровал у этого друга');if(!a.ready)return toast('Продукция ещё не готова');let sp=species[a.type],dog=animals.find(x=>species[x.type]?.dogBreed),chance=dog&&!dog.hungry?species[dog.type].catchChance:0;friendActionUsed=true;if(Math.random()*100<chance){toast('Собака поймала тебя! Ресурс потерян')}else{let key=sp.product||'egg';inventory.animal[key]=(inventory.animal[key]||0)+1;toast('Ресурс украден и отправлен на склад')}a.ready=false;save()}else if(visiting){toast('На чужой ферме животное нельзя открыть')}else animalInfo(a)}}}pointer=null});
 canvas.addEventListener('wheel',e=>{e.preventDefault();let old=camera.zoom,delta=e.deltaY<0?1.1:.91;camera.zoom=Math.max(.62,Math.min(1.55,camera.zoom*delta));camera.x*=camera.zoom/old;camera.y*=camera.zoom/old;clampCamera()},{passive:false});
 function clampCamera(){let limX=210*camera.zoom,limY=170*camera.zoom;camera.x=Math.max(-limX,Math.min(limX,camera.x));camera.y=Math.max(-limY,Math.min(limY,camera.y))}
-function returnHome(){if(!visiting)return;beds=homeBeds;animals=homeAnimals;homeBeds=null;homeAnimals=null;visiting=false;tool='move';document.querySelectorAll('[data-tool]').forEach(x=>x.classList.toggle('active',x.dataset.tool===tool));$('hint').textContent='Ты вернулся на свою ферму';save();toast('Возвращение домой')}
+function returnHome(){if(!visiting)return;beds=homeBeds;animals=homeAnimals;homeBeds=null;homeAnimals=null;visiting=false;tool='move';document.querySelectorAll('[data-tool]').forEach(x=>x.classList.toggle('active',x.dataset.tool===tool));$('hint').textContent='Ты вернулся на свою ферму';const back=$('visitHomeBtn');if(back)back.style.display='none';ui();draw();toast('Возвращение домой')}
 // Friends button is bound to the real Supabase friendsPanel above.
 document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{tool=b.dataset.tool;if(visiting&&!['move','water','rake','spray','steal'].includes(tool)){toast('Этот инструмент доступен только на своей ферме');tool='move'}document.querySelectorAll('[data-tool]').forEach(x=>x.classList.toggle('active',x===b));if(tool==='store')stock();if(tool==='shop')shop();$('hint').textContent=tool==='move'?'Перетаскивай ферму мышью или пальцем · Колёсико — зум':'Выбран инструмент: '+b.textContent+' · Нажми на подходящую грядку'});
 function tick(){let t=now();if(t-weatherUntil>0){let opts=['Ясно','Облачно','Дождь','Гроза'];weather=opts[Math.floor(Math.random()*opts.length)];weatherUntil=t+(weather==='Ясно'?100000:weather==='Облачно'?70000:weather==='Дождь'?50000:35000);if(weather==='Дождь'||weather==='Гроза')beds.forEach(b=>{if(b.seed){b.lastWater=t;b.wateredByRain=true;b.plantedAt-=12000}})}

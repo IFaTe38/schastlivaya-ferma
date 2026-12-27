@@ -120,7 +120,7 @@ async function friendsPanel(){
   const n=$('friendSearch').value.trim();if(n.length<3)return toast('Игровое имя — минимум 3 символа');
   $('friendAdd').disabled=true;
   try{
-   const q=await sb.from('profiles').select('id,username').ilike('username',n).limit(5);
+   const q=await sb.rpc('search_players',{search_name:n});
    if(q.error)throw q.error;
    const found=(q.data||[]).filter(x=>x.id!==me);
    if(!found.length){$('friendResult').textContent='Игрок не найден. Проверь игровое имя.';return}
